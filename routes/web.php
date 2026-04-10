@@ -129,6 +129,12 @@ Route::middleware(['auth', 'role:siswa'])->group(function () {
         Route::post('/tryout/jawab', [JawabanController::class, 'jawab'])->name('tryout.jawab');
         Route::post('/ujian/pelanggaran', [TryoutController::class, 'pelanggaran'])->name('ujian.pelanggaran');
         Route::post('/ujian/keluar', [TryoutController::class, 'keluar'])->name('ujian.keluar');
+
+        // JSON API endpoints
+        Route::get('/tryout/{ujian}/session', [TryoutController::class, 'session'])->name('tryout.session');
+        Route::post('/tryout/{ujian}/answer', [TryoutController::class, 'answer'])->name('tryout.answer');
+        Route::post('/tryout/{ujian}/finish', [TryoutController::class, 'finish'])->name('tryout.finish');
+        Route::post('/tryout/{ujian}/violation-events', [TryoutController::class, 'violationEvents'])->name('tryout.violation-events');
     });
 
     // Akhiri Ujian
@@ -157,6 +163,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::resource('admin/ujian', AdminUjianController::class)->names('admin.ujian'); //jangan di ganti
     Route::get('/admin/ujian/{ujian}/hasil', [AdminUjianController::class, 'hasil'])->name('admin.ujian.hasil'); //jangan di ganti
     Route::delete('/admin/hasil/{id}/reset', [AdminUjianController::class, 'reset'])->name('admin.hasil.reset'); //jangan di ganti
+    Route::get('/admin/ujian/{ujian}/violations/{user}', [AdminUjianController::class, 'violationLog'])->name('admin.ujian.violations');
 
     Route::prefix('admin')->name('admin.')->group(function() {
         
