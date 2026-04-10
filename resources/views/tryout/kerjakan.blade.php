@@ -195,15 +195,63 @@
         }
     }, 1000);
 
-    // 2. LOGIKA ANTI-CHEAT (PELANGGARAN)
+    // 2. LOGIKA ANTI-CHEAT (PELANGGARAN) — HARDENED
+    const pageSessionId = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
     let warningCount = 0;
     const maxWarnings = 3;
     let isProcessing = false;
+    let lastViolationSentAt = 0;
+    let lastHiddenAt = 0;
+    let currentHiddenId = null; // track per hidden-session
+    let hasUserInteracted = false;
 
-    // Fungsi Lapor Pelanggaran ke Server
-    function reportViolation() {
+    // Detect first user interaction
+    ['click', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
+        document.addEventListener(evt, function onFirst() {
+            hasUserInteracted = true;
+            document.removeEventListener(evt, onFirst);
+        }, { once: true });
+    });
+
+    // Non-blocking warning banner (replaces alert)
+    function showWarningBanner(message, isFatal) {
+        let banner = document.getElementById('violation-banner');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'violation-banner';
+            banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;padding:16px 20px;text-align:center;font-weight:bold;font-size:14px;transition:opacity 0.3s;';
+            document.body.appendChild(banner);
+        }
+        banner.style.background = isFatal ? '#dc2626' : '#f59e0b';
+        banner.style.color = isFatal ? '#fff' : '#1f2937';
+        banner.textContent = message;
+        banner.style.opacity = '1';
+
+        if (!isFatal) {
+            setTimeout(() => { banner.style.opacity = '0'; }, 4000);
+        }
+    }
+
+    function reportViolation(trigger, visibilityState) {
+        const now = Date.now();
+
+        // Guard: no count before user interaction
+        if (!hasUserInteracted) return;
+
+        // Guard: client-side cooldown 2s
+        if (now - lastViolationSentAt < 2000) return;
+
+        // Guard: don't recount same hidden-session
+        if (trigger === 'visibilitychange' && visibilityState === 'hidden') {
+            if (currentHiddenId && currentHiddenId === lastHiddenAt) return;
+            currentHiddenId = now;
+        }
+
         if (isProcessing) return;
         isProcessing = true;
+        lastViolationSentAt = now;
+
+        const eventId = pageSessionId + '-' + now;
 
         fetch("{{ route('ujian.pelanggaran') }}", {
             method: "POST",
@@ -211,26 +259,37 @@
                 "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({ ujian_id: {{ $ujian->id }} })
+            body: JSON.stringify({
+                ujian_id: {{ $ujian->id }},
+                event_id: eventId,
+                page_session_id: pageSessionId,
+                trigger: trigger,
+                visibility_state: visibilityState,
+                client_ts: now,
+                url: location.href,
+            })
         })
         .then(res => res.json())
         .then(data => {
             isProcessing = false;
+
+            if (data.status === 'skipped') return; // server rejected (dedup/cooldown)
+
             warningCount = data.peringatan || warningCount + 1;
 
-            // Update Badge Peringatan di Header
+            // Update badge
             const badge = document.getElementById('warning-badge');
             const countSpan = document.getElementById('warning-count');
-            if(badge && countSpan) {
+            if (badge && countSpan) {
                 badge.classList.remove('hidden');
                 countSpan.innerText = warningCount;
             }
 
             if (data.status === 'selesai' || warningCount >= maxWarnings) {
-                alert("PELANGGARAN BERAT!\n\nAnda telah meninggalkan halaman ujian sebanyak 3 kali.\nSistem otomatis menghentikan ujian Anda & menyimpan jawaban saat ini.");
-                window.location.href = resultUrl; // Redirect paksa ke hasil
+                showWarningBanner('PELANGGARAN BERAT! Ujian dihentikan otomatis karena 3x meninggalkan halaman.', true);
+                setTimeout(() => { window.location.href = resultUrl; }, 1500);
             } else {
-                alert(`PERINGATAN (${warningCount}/3)!\n\nDilarang membuka tab lain atau minimize browser.\nJika mencapai 3 kali, ujian akan dihentikan otomatis.`);
+                showWarningBanner(`PERINGATAN (${warningCount}/3) — Dilarang meninggalkan halaman ujian!`, false);
             }
         })
         .catch(err => {
@@ -239,10 +298,23 @@
         });
     }
 
-    // Event Listener: Pindah Tab / Minimize
+    // Event listeners — track multiple events, only send countable ones
     document.addEventListener("visibilitychange", function () {
         if (document.hidden) {
-            reportViolation();
+            lastHiddenAt = Date.now();
+            reportViolation('visibilitychange', 'hidden');
+        }
+    });
+
+    window.addEventListener("pagehide", function () {
+        reportViolation('pagehide', document.visibilityState);
+    });
+
+    window.addEventListener("blur", function () {
+        // blur alone is not countable on mobile (keyboard, notification shade)
+        // only log if document is also hidden
+        if (document.hidden) {
+            reportViolation('blur', 'hidden');
         }
     });
 

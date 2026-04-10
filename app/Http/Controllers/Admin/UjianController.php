@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Ujian;
 use App\Models\Hasil;
+use App\Models\ViolationEvent;
 use Illuminate\Http\Request;
 
 class UjianController extends Controller
@@ -165,5 +166,18 @@ class UjianController extends Controller
         $hasil->delete();
 
         return back()->with('success', 'Nilai peserta berhasil direset. Siswa dapat mengerjakan ulang.');
+    }
+
+    public function violationLog($ujianId, $userId)
+    {
+        $ujian = Ujian::findOrFail($ujianId);
+        $events = ViolationEvent::where('ujian_id', $ujianId)
+            ->where('user_id', $userId)
+            ->orderBy('received_at', 'asc')
+            ->get();
+
+        $user = \App\Models\User::findOrFail($userId);
+
+        return view('admin.ujian.violation-log', compact('ujian', 'user', 'events'));
     }
 }

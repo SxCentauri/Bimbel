@@ -138,9 +138,9 @@
                                     {{-- Kolom Pelanggaran (Anti-Cheat Monitor) --}}
                                     <td class="px-6 py-4 text-center">
                                         @if($hasil->peringatan > 0)
-                                            <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-50 border border-red-100 text-red-600 text-xs font-bold" title="Siswa keluar dari tab ujian">
+                                            <a href="{{ route('admin.ujian.violations', [$ujian->id, $hasil->user_id]) }}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-50 border border-red-100 text-red-600 text-xs font-bold hover:bg-red-100 transition" title="Klik untuk lihat detail event">
                                                 <i class="fas fa-exclamation-triangle animate-pulse"></i> {{ $hasil->peringatan }}x
-                                            </div>
+                                            </a>
                                         @else
                                             <span class="text-green-500 text-xs font-bold opacity-50"><i class="fas fa-check"></i> Bersih</span>
                                         @endif

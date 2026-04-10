@@ -157,6 +157,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::resource('admin/ujian', AdminUjianController::class)->names('admin.ujian'); //jangan di ganti
     Route::get('/admin/ujian/{ujian}/hasil', [AdminUjianController::class, 'hasil'])->name('admin.ujian.hasil'); //jangan di ganti
     Route::delete('/admin/hasil/{id}/reset', [AdminUjianController::class, 'reset'])->name('admin.hasil.reset'); //jangan di ganti
+    Route::get('/admin/ujian/{ujian}/violations/{user}', [AdminUjianController::class, 'violationLog'])->name('admin.ujian.violations');
 
     Route::prefix('admin')->name('admin.')->group(function() {
         
