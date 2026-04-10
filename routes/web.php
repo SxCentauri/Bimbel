@@ -129,6 +129,12 @@ Route::middleware(['auth', 'role:siswa'])->group(function () {
         Route::post('/tryout/jawab', [JawabanController::class, 'jawab'])->name('tryout.jawab');
         Route::post('/ujian/pelanggaran', [TryoutController::class, 'pelanggaran'])->name('ujian.pelanggaran');
         Route::post('/ujian/keluar', [TryoutController::class, 'keluar'])->name('ujian.keluar');
+
+        // JSON API endpoints
+        Route::get('/tryout/{ujian}/session', [TryoutController::class, 'session'])->name('tryout.session');
+        Route::post('/tryout/{ujian}/answer', [TryoutController::class, 'answer'])->name('tryout.answer');
+        Route::post('/tryout/{ujian}/finish', [TryoutController::class, 'finish'])->name('tryout.finish');
+        Route::post('/tryout/{ujian}/violation-events', [TryoutController::class, 'violationEvents'])->name('tryout.violation-events');
     });
 
     // Akhiri Ujian

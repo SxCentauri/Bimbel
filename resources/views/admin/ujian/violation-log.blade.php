@@ -23,7 +23,6 @@
                 <i class="fas fa-crown"></i> ADMIN
             </a>
         </div>
-
         <nav class="flex-1 overflow-y-auto py-4">
             <ul class="space-y-1">
                 <li><a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-brand transition"><i class="fas fa-tachometer-alt w-5 text-center"></i> Dashboard</a></li>
@@ -32,7 +31,6 @@
                 <li><a href="{{ route('admin.ujian.index') }}" class="flex items-center gap-3 px-6 py-3 bg-gray-800 border-r-4 border-brand text-white transition"><i class="fas fa-file-alt w-5 text-center"></i> Bank Soal</a></li>
             </ul>
         </nav>
-
         <div class="p-4 border-t border-gray-800 shrink-0">
             <form action="{{ route('logout') }}" method="POST">
                 @csrf
@@ -43,7 +41,7 @@
         </div>
     </aside>
 
-    {{-- MAIN CONTENT --}}
+    {{-- MAIN --}}
     <div class="flex-1 flex flex-col h-screen overflow-hidden w-full">
         <header class="h-20 bg-white shadow-sm flex items-center justify-between px-4 md:px-8 border-b-4 border-brand z-10 shrink-0">
             <button id="sidebar-toggle" class="md:hidden text-gray-600 text-2xl focus:outline-none hover:text-brand transition">
@@ -88,12 +86,45 @@
                     </div>
                 </div>
 
-                {{-- Table --}}
-                <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-                    <div class="p-6 border-b border-gray-100 bg-gray-50/50">
-                        <h3 class="font-bold text-gray-800 flex items-center gap-2">
-                            <i class="fas fa-list text-brand"></i> Kronologi Event
+                {{-- Device info --}}
+                @php
+                    $firstUa = $events->first()?->user_agent ?? '';
+                    $deviceSummary = 'Unknown';
+                    if (str_contains($firstUa, 'iPhone')) $deviceSummary = 'iPhone / Safari';
+                    elseif (str_contains($firstUa, 'Android')) {
+                        $deviceSummary = str_contains($firstUa, 'Chrome') ? 'Android / Chrome' : 'Android';
+                    }
+                    elseif (str_contains($firstUa, 'Mac')) $deviceSummary = str_contains($firstUa, 'Chrome') ? 'Mac / Chrome' : 'Mac / Safari';
+                    elseif (str_contains($firstUa, 'Windows')) $deviceSummary = 'Windows / ' . (str_contains($firstUa, 'Chrome') ? 'Chrome' : (str_contains($firstUa, 'Firefox') ? 'Firefox' : 'Edge'));
+                    elseif (str_contains($firstUa, 'Linux')) $deviceSummary = 'Linux / Chrome';
+                @endphp
+                @if($events->isNotEmpty())
+                <div class="mb-6 bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3 text-sm">
+                    <i class="fas fa-mobile-alt text-gray-400"></i>
+                    <span class="font-bold text-gray-600">Device:</span>
+                    <span class="text-gray-500">{{ $deviceSummary }}</span>
+                    <span class="text-gray-300 mx-2">|</span>
+                    <span class="font-bold text-gray-600">Sessions:</span>
+                    <span class="text-gray-500">{{ $events->pluck('page_session_id')->unique()->count() }}</span>
+                </div>
+                @endif
+
+                {{-- Grouped by page_session_id --}}
+                @php
+                    $grouped = $events->groupBy('page_session_id');
+                @endphp
+
+                @forelse($grouped as $sessionId => $sessionEvents)
+                <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden mb-6">
+                    <div class="p-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+                        <h3 class="font-bold text-gray-800 flex items-center gap-2 text-sm">
+                            <i class="fas fa-fingerprint text-brand"></i>
+                            Session: <span class="font-mono text-xs text-gray-500">{{ $sessionId ? substr($sessionId, 0, 12) . '...' : 'legacy' }}</span>
                         </h3>
+                        <div class="flex items-center gap-3 text-xs">
+                            <span class="text-gray-400">{{ $sessionEvents->count() }} events</span>
+                            <span class="px-2 py-0.5 rounded bg-red-50 text-red-600 font-bold">{{ $sessionEvents->where('counted', true)->count() }} counted</span>
+                        </div>
                     </div>
 
                     <div class="overflow-x-auto">
@@ -101,39 +132,59 @@
                             <thead>
                                 <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-bold tracking-wider">
                                     <th class="px-4 py-3 w-12 text-center">#</th>
-                                    <th class="px-4 py-3">Waktu Server</th>
-                                    <th class="px-4 py-3">Client TS</th>
+                                    <th class="px-4 py-3">Waktu</th>
+                                    <th class="px-4 py-3">Event Type</th>
                                     <th class="px-4 py-3">Trigger</th>
                                     <th class="px-4 py-3">Visibility</th>
-                                    <th class="px-4 py-3">Page Session</th>
+                                    <th class="px-4 py-3 text-center">Hidden (ms)</th>
+                                    <th class="px-4 py-3 text-center">Int. Nav</th>
                                     <th class="px-4 py-3 text-center">Counted</th>
                                     <th class="px-4 py-3">Reason</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100">
-                                @forelse($events as $i => $event)
+                                @foreach($sessionEvents as $i => $event)
                                 <tr class="hover:bg-yellow-50/20 transition {{ $event->counted ? '' : 'opacity-50' }}">
                                     <td class="px-4 py-3 font-bold text-gray-400 text-center">{{ $i + 1 }}</td>
                                     <td class="px-4 py-3 font-mono text-xs text-gray-600">
                                         {{ $event->received_at ? $event->received_at->format('H:i:s.v') : '-' }}
                                     </td>
-                                    <td class="px-4 py-3 font-mono text-xs text-gray-500">
-                                        @if($event->client_ts)
-                                            {{ \Carbon\Carbon::createFromTimestampMs($event->client_ts)->format('H:i:s.v') }}
+                                    <td class="px-4 py-3">
+                                        @if($event->event_type)
+                                            <span class="px-2 py-0.5 rounded text-xs font-bold
+                                                {{ $event->event_type === 'exit_candidate' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600' }}">
+                                                {{ $event->event_type }}
+                                            </span>
                                         @else
-                                            -
+                                            <span class="text-gray-300">-</span>
                                         @endif
                                     </td>
                                     <td class="px-4 py-3">
                                         <span class="px-2 py-0.5 rounded text-xs font-bold
                                             {{ $event->trigger === 'visibilitychange' ? 'bg-blue-100 text-blue-700' :
                                                ($event->trigger === 'pagehide' ? 'bg-purple-100 text-purple-700' :
-                                               ($event->trigger === 'blur' ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-600')) }}">
+                                               ($event->trigger === 'blur' ? 'bg-orange-100 text-orange-700' :
+                                               ($event->trigger === 'exit_candidate' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'))) }}">
                                             {{ $event->trigger ?? '-' }}
                                         </span>
                                     </td>
                                     <td class="px-4 py-3 text-xs text-gray-600">{{ $event->visibility_state ?? '-' }}</td>
-                                    <td class="px-4 py-3 font-mono text-xs text-gray-400">{{ $event->page_session_id ? substr($event->page_session_id, 0, 8) . '...' : '-' }}</td>
+                                    <td class="px-4 py-3 text-center font-mono text-xs">
+                                        @if($event->hidden_duration_ms)
+                                            <span class="{{ $event->hidden_duration_ms >= config('exam.hidden_threshold_ms') ? 'text-red-600 font-bold' : 'text-gray-400' }}">
+                                                {{ number_format($event->hidden_duration_ms) }}
+                                            </span>
+                                        @else
+                                            <span class="text-gray-300">-</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 text-center">
+                                        @if($event->internal_navigation)
+                                            <span class="inline-flex w-6 h-6 rounded-full bg-blue-100 text-blue-600 items-center justify-center text-xs font-bold" title="Internal navigation (save/next/finish)"><i class="fas fa-arrows-alt-h"></i></span>
+                                        @else
+                                            <span class="text-gray-300">-</span>
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-3 text-center">
                                         @if($event->counted)
                                             <span class="inline-flex w-6 h-6 rounded-full bg-red-100 text-red-600 items-center justify-center text-xs font-bold"><i class="fas fa-check"></i></span>
@@ -145,38 +196,38 @@
                                         <span class="text-xs font-medium
                                             {{ $event->decision_reason === 'counted' ? 'text-red-600' :
                                                ($event->decision_reason === 'cooldown' ? 'text-yellow-600' :
-                                               ($event->decision_reason === 'duplicate_event_id' ? 'text-blue-600' : 'text-gray-400')) }}">
+                                               ($event->decision_reason === 'internal_navigation' ? 'text-blue-600' :
+                                               ($event->decision_reason === 'no_interaction' ? 'text-purple-600' :
+                                               ($event->decision_reason === 'duplicate_event_id' ? 'text-cyan-600' :
+                                               ($event->decision_reason === 'hidden_cycle_duplicate' ? 'text-indigo-600' : 'text-gray-400'))))) }}">
                                             {{ $event->decision_reason ?? '-' }}
                                         </span>
                                     </td>
                                 </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="8" class="px-6 py-16 text-center">
-                                        <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-300">
-                                            <i class="fas fa-shield-alt text-3xl"></i>
-                                        </div>
-                                        <h4 class="text-gray-500 font-bold">Belum Ada Event</h4>
-                                        <p class="text-gray-400 text-sm">Tidak ada violation event tercatat untuk siswa ini.</p>
-                                    </td>
-                                </tr>
-                                @endforelse
+                                @endforeach
                             </tbody>
                         </table>
                     </div>
                 </div>
+                @empty
+                <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-16 text-center">
+                    <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-300">
+                        <i class="fas fa-shield-alt text-3xl"></i>
+                    </div>
+                    <h4 class="text-gray-500 font-bold">Belum Ada Event</h4>
+                    <p class="text-gray-400 text-sm">Tidak ada violation event tercatat untuk siswa ini.</p>
+                </div>
+                @endforelse
 
             </div>
         </main>
     </div>
 
-    {{-- SCRIPT SIDEBAR --}}
     <script>
         document.addEventListener("DOMContentLoaded", function() {
             const sidebar = document.getElementById('sidebar');
             const toggleBtn = document.getElementById('sidebar-toggle');
             const overlay = document.getElementById('sidebar-overlay');
-
             function toggleSidebar() {
                 if (sidebar.classList.contains('-translate-x-full')) {
                     sidebar.classList.remove('-translate-x-full');

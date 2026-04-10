@@ -8,13 +8,18 @@ class ViolationEvent extends Model
 {
     protected $fillable = [
         'user_id', 'ujian_id', 'hasil_id', 'event_id', 'page_session_id',
-        'trigger', 'visibility_state', 'client_ts', 'received_at',
-        'counted', 'decision_reason', 'user_agent', 'url',
+        'trigger', 'event_type', 'visibility_state', 'client_ts',
+        'hidden_duration_ms', 'internal_navigation', 'has_user_interacted',
+        'trace_payload', 'received_at', 'counted', 'decision_reason',
+        'user_agent', 'url',
     ];
 
     protected $casts = [
         'counted' => 'boolean',
+        'internal_navigation' => 'boolean',
+        'has_user_interacted' => 'boolean',
         'received_at' => 'datetime',
+        'trace_payload' => 'array',
     ];
 
     public function user()
