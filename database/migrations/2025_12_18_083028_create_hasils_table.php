@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('ujian_id')->constrained()->cascadeOnDelete();
             $table->integer('skor');
-            $table->boolean('selesai')->default(false)->after('skor');
+            $table->boolean('selesai')->default(false);
             $table->timestamps();
         });
     }
